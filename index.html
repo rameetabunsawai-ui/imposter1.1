@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Imposter Game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- SCREEN 1: Name Entry -->
+<div id="nameScreen" class="screen active">
+  <div class="logo">IMPOSTER</div>
+  <div class="logo-sub">The Word Deception Game</div>
+  <div class="card">
+    <div class="section-label">ใส่ชื่อของคุณ</div>
+    <input type="text" id="nameInput" placeholder="ชื่อผู้เล่น..." maxlength="12">
+    <button class="btn btn-primary" onclick="submitName()">เข้าสู่เกม →</button>
+  </div>
+</div>
+
+<!-- SCREEN 2: Lobby -->
+<div id="lobbyScreen" class="screen">
+  <div class="logo" style="font-size:clamp(1.8rem,5vw,3rem);margin-bottom:4px;">IMPOSTER</div>
+  <div class="card" style="max-width:460px;">
+    <div id="lobbyCreate" style="display:none;">
+      <div class="section-label">สร้างห้อง</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <span style="font-size:0.9rem;color:var(--text-dim);white-space:nowrap;">จำนวนผู้เล่น:</span>
+        <select id="maxPlayersSelect" style="flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:10px;color:var(--text);font-family:'Kanit',sans-serif;font-size:0.95rem;outline:none;">
+          <option value="3">3 คน</option>
+          <option value="4" selected>4 คน</option>
+          <option value="5">5 คน</option>
+          <option value="6">6 คน</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="createRoom()">🎮 สร้างห้อง</button>
+      <div class="divider">หรือ</div>
+    </div>
+    <div id="lobbyJoin">
+      <div class="section-label">เข้าร่วมห้อง</div>
+      <input type="text" id="roomCodeInput" placeholder="รหัสห้อง 6 หลัก..." maxlength="6" style="letter-spacing:6px;text-align:center;font-family:'Space Mono',monospace;font-size:1.2rem;">
+      <button class="btn btn-secondary" onclick="joinRoom()">🚪 เข้าห้อง</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 3: Room (waiting) -->
+<div id="roomScreen" class="screen">
+  <div style="width:100%;max-width:420px;">
+    <div class="room-code-box">
+      <div class="room-code-label">รหัสห้อง</div>
+      <div class="room-code-number" id="displayRoomCode">------</div>
+      <button class="btn btn-secondary btn-sm" onclick="copyCode()">📋 คัดลอกรหัส</button>
+    </div>
+    <div class="section-label">ผู้เล่นในห้อง (<span id="playerCountDisplay">0</span>/<span id="maxPlayersDisplay">4</span>)</div>
+    <div class="players-list" id="roomPlayersList"></div>
+    <div class="info-text" id="waitingInfo">รอผู้เล่นเพิ่มเติม<span class="waiting-dots"></span></div>
+    <button class="btn btn-green" id="startBtn" onclick="startGame()" disabled>▶ เริ่มเกม</button>
+    <button class="btn btn-secondary" onclick="leaveRoom()">← ออกจากห้อง</button>
+  </div>
+</div>
+
+<!-- SCREEN 4: Role Reveal -->
+<div id="roleScreen" class="screen">
+  <div class="role-reveal-box">
+    <div class="role-name-display" id="rolePlayerName"></div>
+    <div class="role-label">บทบาทของคุณ</div>
+    <div id="roleBadge" class="role-badge"></div>
+    <div class="role-word" id="roleWord"></div>
+    <div class="role-hint" id="roleHint"></div>
+    <br>
+    <div id="roleCountdown" style="text-align:center;margin-top:12px;">
+      <div style="font-size:0.8rem;color:var(--text-dim);margin-bottom:6px;">เริ่มเกมใน</div>
+      <div id="countdownNum" style="font-family:'Space Mono',monospace;font-size:2.5rem;font-weight:700;color:var(--accent);line-height:1;">5</div>
+      <div style="font-size:0.75rem;color:var(--text-dim);margin-top:4px;">วินาที</div>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 5: Game (Chat) -->
+<div id="gameScreen" class="screen">
+  <div class="game-header">
+    <div class="round-info">รอบที่ <span id="roundDisplay">1</span>/4</div>
+    <div class="round-info" id="timerDisplay">⏱ 30s</div>
+  </div>
+  <div class="player-order-list" id="playerOrderList"></div>
+  <div class="current-player-banner">
+    <div>
+      <div style="font-size:0.75rem;color:var(--text-dim);">ตาของ</div>
+      <div class="current-player-name" id="currentPlayerName">-</div>
+    </div>
+    <div class="turn-number" id="turnNumberBadge">1</div>
+  </div>
+  <div id="waitingBanner" class="waiting-banner" style="display:none;">รอ<span id="waitingForName"></span>พิมพ์<span class="waiting-dots"></span></div>
+  <div class="chat-box" id="chatBox"></div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar" style="width:100%"></div></div>
+  <div class="input-row" id="inputRow" style="display:none;">
+    <input type="text" id="chatInput" placeholder="ใบ้คำของคุณ..." maxlength="40" onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="btn btn-primary" onclick="sendChat()">ส่ง</button>
+  </div>
+</div>
+
+<!-- SCREEN 6: Vote -->
+<div id="voteScreen" class="screen">
+  <div class="vote-title">🗳️ โหวต Imposter!</div>
+  <div class="vote-sub">คุณคิดว่าใครคือ Imposter?</div>
+  <div class="vote-list" id="voteList"></div>
+  <button class="btn btn-danger" id="confirmVoteBtn" onclick="confirmVote()" disabled style="max-width:420px;display:none;">ยืนยันโหวต</button>
+  <div class="info-text" id="voteWaitInfo" style="margin-top:12px;"></div>
+</div>
+
+<!-- SCREEN 7: Result -->
+<div id="resultScreen" class="screen">
+  <div class="result-emoji" id="resultEmoji">🎭</div>
+  <div class="result-title" id="resultTitle"></div>
+  <div style="font-size:1rem;color:var(--text-dim);margin-bottom:12px;" id="resultSub"></div>
+  <div class="result-word-reveal">
+    <div class="label">คำในรอบนี้คือ</div>
+    <div class="the-word" id="revealWord"></div>
+  </div>
+  <div class="imposter-name">Imposter คือ <span id="imposterNameReveal"></span></div>
+  <br>
+  <button class="btn btn-primary" onclick="backToRoom()" style="max-width:380px;">🔄 กลับไปหน้าห้อง</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, update, onValue, push, remove, off } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD6hQyccpE3zWFIAJqb0CNjCQDphSSkhLQ",
+  authDomain: "imposter-game-a52fe.firebaseapp.com",
+  databaseURL: "https://imposter-game-a52fe-default-rtdb.firebaseio.com",
+  projectId: "imposter-game-a52fe",
+  storageBucket: "imposter-game-a52fe.firebasestorage.app",
+  messagingSenderId: "780526330553",
+  appId: "1:780526330553:web:c8deff5771d5b117a13168",
+  measurementId: "G-QLR98CHCK1"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const WORDS = [
+  'รถ','เครื่องบิน','กล้วย','โต๊ะ','ปากกา','ไก่','หมู','แมว','หมา','ปลา',
+  'โรงเรียน','บ้าน','ห้างสรรพสินค้า','โรงพยาบาล','ตลาด','วัด','ธนาคาร',
+  'โทรศัพท์','คอมพิวเตอร์','รองเท้า','เสื้อ','กางเกง','หมวก','กระเป๋า',
+  'ช้อน','ส้อม','ชาม','แก้ว','จาน','ถุง','ข้าว','น้ำ','เบียร์','กาแฟ',
+  'ต้นไม้','ดอกไม้','หิน','ทะเล','ภูเขา','แม่น้ำ','ฝน','ดาว','พระอาทิตย์',
+  'สมุด','หนังสือ','ดินสอ','ยางลบ','กรรไกร','เทป','กาว','ไม้บรรทัด',
+  'จักรยาน','มอเตอร์ไซค์','เรือ','รถไฟ','ลิฟต์','บันได','ประตู','หน้าต่าง',
+  'พัดลม','แอร์','ตู้เย็น','เตาอบ','ไมโครเวฟ','โทรทัศน์','วิทยุ'
+];
+
+let myName = '', myId = '', roomCode = '', isHost = false;
+let roomRef = null, roomListener = null;
+let myRole = '', myWord = '', playerOrder = [];
+let currentTurnIndex = 0, currentRound = 1, totalRounds = 4;
+let timerInterval = null, timerSeconds = 30;
+let myVote = '', myTurnNumber = 0;
+let hasConfirmedRole = false, allRolesConfirmed = false;
+let chatListener = null, pendingListeners = [];
+
+function generateId() { return Math.random().toString(36).substr(2,9); }
+function generateRoomCode() { return Math.floor(100000+Math.random()*900000).toString(); }
+function getRandom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr) { return [...arr].sort(()=>Math.random()-0.5); }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+window.submitName = function() {
+  const name = document.getElementById('nameInput').value.trim();
+  if(!name) { showToast('กรุณาใส่ชื่อก่อน'); return; }
+  myName = name;
+  myId = generateId();
+  document.getElementById('lobbyCreate').style.display = 'block';
+  showScreen('lobbyScreen');
+};
+
+window.createRoom = async function() {
+  roomCode = generateRoomCode();
+  isHost = true;
+  const maxP = parseInt(document.getElementById('maxPlayersSelect').value);
+  roomRef = ref(db, 'rooms/'+roomCode);
+  await set(roomRef, {
+    host: myId,
+    maxPlayers: maxP,
+    status: 'waiting',
+    players: { [myId]: { name: myName, id: myId, order: 0 } },
+    createdAt: Date.now()
+  });
+  enterRoom(roomCode, maxP);
+};
+
+window.joinRoom = async function() {
+  const code = document.getElementById('roomCodeInput').value.trim();
+  if(code.length !== 6) { showToast('รหัสห้องต้อง 6 หลัก'); return; }
+  const snap = await get(ref(db, 'rooms/'+code));
+  if(!snap.exists()) { showToast('ไม่พบห้องนี้'); return; }
+  const data = snap.val();
+  if(data.status !== 'waiting') { showToast('เกมเริ่มไปแล้ว'); return; }
+  const players = data.players || {};
+  if(Object.keys(players).length >= data.maxPlayers) { showToast('ห้องเต็มแล้ว'); return; }
+  const names = Object.values(players).map(p=>p.name);
+  if(names.includes(myName)) { showToast('ชื่อนี้มีในห้องแล้ว'); return; }
+  roomCode = code;
+  isHost = false;
+  await update(ref(db, 'rooms/'+roomCode+'/players'), { [myId]: { name: myName, id: myId } });
+  enterRoom(roomCode, data.maxPlayers);
+};
+
+function enterRoom(code, maxP) {
+  roomCode = code;
+  document.getElementById('displayRoomCode').textContent = code;
+  document.getElementById('maxPlayersDisplay').textContent = maxP;
+  roomRef = ref(db, 'rooms/'+roomCode);
+
+  if(roomListener) off(roomRef, 'value', roomListener);
+  roomListener = onValue(roomRef, (snap) => {
+    if(!snap.exists()) { showToast('ห้องถูกลบ'); showScreen('lobbyScreen'); return; }
+    const data = snap.val();
+    const players = data.players || {};
+    const count = Object.keys(players).length;
+    document.getElementById('playerCountDisplay').textContent = count;
+    document.getElementById('maxPlayersDisplay').textContent = data.maxPlayers;
+
+    const list = document.getElementById('roomPlayersList');
+    list.innerHTML = '';
+    Object.values(players).forEach(p => {
+      const chip = document.createElement('div');
+      chip.className = 'player-chip';
+      chip.innerHTML = `<span class="dot"></span>${p.name}${p.id===data.host?' 👑':''}`;
+      list.appendChild(chip);
+    });
+
+    const startBtn = document.getElementById('startBtn');
+    if(isHost && count >= 3) {
+      startBtn.disabled = false;
+      document.getElementById('waitingInfo').textContent = 'พร้อมเริ่มได้!';
+    } else {
+      startBtn.disabled = true;
+      document.getElementById('waitingInfo').innerHTML = count < 3
+        ? `รอผู้เล่นเพิ่ม (ต้องการอีก ${3-count} คน)<span class="waiting-dots"></span>`
+        : `รอผู้เล่นเพิ่มเติม<span class="waiting-dots"></span>`;
+    }
+
+    if(data.status === 'role_reveal' && data.gameData) {
+      off(roomRef, 'value', roomListener);
+      roomListener = null;
+      initGameData(data.gameData, data.players);
+    }
+  });
+  showScreen('roomScreen');
+}
+
+window.copyCode = function() {
+  navigator.clipboard.writeText(roomCode).then(()=>showToast('คัดลอกรหัสแล้ว!'));
+};
+
+window.leaveRoom = async function() {
+  if(roomListener) off(roomRef, 'value', roomListener);
+  await remove(ref(db, 'rooms/'+roomCode+'/players/'+myId));
+  if(isHost) await remove(ref(db,'rooms/'+roomCode));
+  roomCode=''; isHost=false; roomRef=null;
+  showScreen('lobbyScreen');
+};
+
+window.startGame = async function() {
+  const snap = await get(ref(db,'rooms/'+roomCode));
+  const data = snap.val();
+  const players = Object.values(data.players || {});
+  const count = players.length;
+  if(count < 3) { showToast('ต้องมีอย่างน้อย 3 คน'); return; }
+
+  const word = getRandom(WORDS);
+  const shuffled = shuffle(players);
+  const imposterIndex = Math.floor(Math.random()*count);
+  const roles = {};
+  shuffled.forEach((p,i) => {
+    roles[p.id] = { name: p.name, id: p.id, role: i===imposterIndex?'imposter':'word', order: i+1 };
+  });
+
+  const gameData = {
+    word, roles,
+    playerOrder: shuffled.map(p=>p.id),
+    currentTurnIndex: 0, currentRound: 1, totalRounds: 4,
+    phase: 'role_reveal', confirmedRoles: {}, votes: {}
+  };
+
+  await update(ref(db,'rooms/'+roomCode), { status: 'role_reveal', gameData });
+};
+
+function initGameData(gameData, playersObj) {
+  const roleData = gameData.roles[myId];
+  myRole = roleData.role;
+  myWord = gameData.word;
+  myTurnNumber = roleData.order;
+  playerOrder = gameData.playerOrder;
+  currentTurnIndex = gameData.currentTurnIndex || 0;
+  currentRound = gameData.currentRound || 1;
+
+  document.getElementById('rolePlayerName').textContent = myName;
+  if(myRole === 'imposter') {
+    document.getElementById('roleBadge').textContent = '🔪 IMPOSTER';
+    document.getElementById('roleBadge').className = 'role-badge imposter';
+    document.getElementById('roleWord').textContent = 'IMPOSTER';
+    document.getElementById('roleHint').textContent = 'คุณไม่รู้คำ! ลองเดาจากคนอื่นและพูดให้น่าเชื่อ';
+  } else {
+    document.getElementById('roleBadge').textContent = '✅ ทีม';
+    document.getElementById('roleBadge').className = 'role-badge word';
+    document.getElementById('roleWord').textContent = myWord;
+    document.getElementById('roleHint').textContent = 'จำคำนี้ไว้! ใบ้โดยไม่พูดคำนี้ตรงๆ';
+  }
+  showScreen('roleScreen');
+  listenForGameUpdates(gameData);
+  startRoleCountdown();
+}
+
+function listenForGameUpdates(initialGameData) {
+  const gRef = ref(db,'rooms/'+roomCode+'/gameData');
+  const listener = onValue(gRef, async (snap) => {
+    if(!snap.exists()) return;
+    const gd = snap.val();
+
+    if(gd.phase === 'chat' && !allRolesConfirmed) {
+      allRolesConfirmed = true;
+      off(gRef, 'value', listener);
+      startChatPhase(gd);
+    } else if(gd.phase === 'role_reveal' && isHost && gd.confirmedRoles) {
+      const players = Object.keys(gd.roles);
+      const confirmed = Object.keys(gd.confirmedRoles||{});
+      if(confirmed.length >= players.length) {
+        await update(ref(db,'rooms/'+roomCode+'/gameData'), { phase:'chat', currentTurnIndex:0, currentRound:1 });
+      }
+    } else if(gd.phase === 'vote') {
+      off(gRef, 'value', listener);
+      startVotePhase(gd);
+    } else if(gd.phase === 'result') {
+      off(gRef, 'value', listener);
+      showResult(gd);
+    }
+  });
+  pendingListeners.push({ref: gRef, fn: listener});
+}
+
+function startRoleCountdown() {
+  let secs = 5;
+  const numEl = document.getElementById('countdownNum');
+  const cdInterval = setInterval(async () => {
+    secs--;
+    if(numEl) numEl.textContent = secs;
+    if(secs <= 0) {
+      clearInterval(cdInterval);
+      if(!hasConfirmedRole) {
+        hasConfirmedRole = true;
+        await update(ref(db,'rooms/'+roomCode+'/gameData/confirmedRoles'), { [myId]: true });
+        const snap = await get(ref(db,'rooms/'+roomCode));
+        const data = snap.val();
+        const gd = data.gameData;
+        const players = Object.keys(gd.roles);
+        const confirmed = Object.keys(gd.confirmedRoles||{});
+        if(confirmed.length >= players.length && isHost) {
+          await update(ref(db,'rooms/'+roomCode+'/gameData'), { phase:'chat', currentTurnIndex:0, currentRound:1 });
+        }
+      }
+    }
+  }, 1000);
+}
+
+function startChatPhase(gd) {
+  currentTurnIndex = gd.currentTurnIndex || 0;
+  currentRound = gd.currentRound || 1;
+  playerOrder = gd.playerOrder;
+  showScreen('gameScreen');
+  document.getElementById('chatBox').innerHTML = '';
+  addSystemMsg('เกมเริ่มต้นแล้ว! แต่ละคนจะผลัดกันใบ้คำ 30 วินาที');
+  listenToChat();
+  listenToTurnChanges();
+}
+
+function listenToChat() {
+  const chatRef = ref(db,'rooms/'+roomCode+'/chat');
+  const listener = onValue(chatRef, (snap) => {
+    if(!snap.exists()) return;
+    const msgs = snap.val();
+    const box = document.getElementById('chatBox');
+    box.innerHTML = '';
+    Object.values(msgs).sort((a,b)=>a.ts-b.ts).forEach(m => {
+      if(m.system) { addSystemMsg(m.text); return; }
+      const div = document.createElement('div');
+      div.className = 'chat-msg';
+      div.innerHTML = `<div class="sender">${m.sender}</div><div class="bubble">${m.text}</div>`;
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  });
+  chatListener = listener;
+  pendingListeners.push({ref: ref(db,'rooms/'+roomCode+'/chat'), fn: listener});
+}
+
+function listenToTurnChanges() {
+  const gRef = ref(db,'rooms/'+roomCode+'/gameData');
+  const listener = onValue(gRef, (snap) => {
+    if(!snap.exists()) return;
+    const gd = snap.val();
+    if(gd.phase === 'vote') {
+      off(gRef, 'value', listener);
+      startVotePhase(gd);
+      return;
+    }
+    if(gd.phase !== 'chat') return;
+    currentTurnIndex = gd.currentTurnIndex;
+    currentRound = gd.currentRound;
+    updateTurnUI(gd);
+  });
+  pendingListeners.push({ref: gRef, fn: listener});
+}
+
+function updateTurnUI(gd) {
+  const idx = gd.currentTurnIndex;
+  const round = gd.currentRound;
+  const order = gd.playerOrder;
+  const roles = gd.roles;
+  const currentPlayerId = order[idx];
+  const currentPlayerName = roles[currentPlayerId].name;
+
+  document.getElementById('roundDisplay').textContent = round;
+  document.getElementById('currentPlayerName').textContent = currentPlayerName;
+  document.getElementById('turnNumberBadge').textContent = roles[currentPlayerId].order;
+
+  const orderList = document.getElementById('playerOrderList');
+  orderList.innerHTML = '';
+  order.forEach((pid, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'order-chip' + (i===idx?' active':'');
+    chip.innerHTML = `<span class="num">${roles[pid].order}</span>${roles[pid].name}`;
+    orderList.appendChild(chip);
+  });
+
+  const isMyTurn = currentPlayerId === myId;
+  document.getElementById('inputRow').style.display = isMyTurn ? 'flex' : 'none';
+  document.getElementById('waitingBanner').style.display = isMyTurn ? 'none' : 'block';
+  document.getElementById('waitingForName').textContent = currentPlayerName;
+
+  if(isMyTurn) {
+    startTimer();
+    document.getElementById('chatInput').focus();
+  } else {
+    clearInterval(timerInterval);
+    document.getElementById('timerDisplay').textContent = '';
+    document.getElementById('timerBar').style.width = '100%';
+    document.getElementById('timerBar').classList.remove('urgent');
+  }
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timerSeconds = 30;
+  const bar = document.getElementById('timerBar');
+  bar.style.width = '100%';
+  bar.classList.remove('urgent');
+  document.getElementById('timerDisplay').textContent = '⏱ 30s';
+
+  timerInterval = setInterval(async () => {
+    timerSeconds--;
+    const pct = (timerSeconds/30)*100;
+    bar.style.width = pct+'%';
+    document.getElementById('timerDisplay').textContent = `⏱ ${timerSeconds}s`;
+    if(timerSeconds <= 10) bar.classList.add('urgent');
+    if(timerSeconds <= 0) {
+      clearInterval(timerInterval);
+      await autoSendEmpty();
+    }
+  }, 1000);
+}
+
+async function autoSendEmpty() {
+  await push(ref(db,'rooms/'+roomCode+'/chat'), {
+    sender: myName, text: '[หมดเวลา]', ts: Date.now(), system: false
+  });
+  await advanceTurn();
+}
+
+window.sendChat = async function() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  clearInterval(timerInterval);
+  await push(ref(db,'rooms/'+roomCode+'/chat'), {
+    sender: myName, text, ts: Date.now(), system: false
+  });
+  await advanceTurn();
+};
+
+async function advanceTurn() {
+  const snap = await get(ref(db,'rooms/'+roomCode+'/gameData'));
+  const gd = snap.val();
+  const order = gd.playerOrder;
+  let idx = gd.currentTurnIndex;
+  let round = gd.currentRound;
+
+  idx++;
+  if(idx >= order.length) { idx = 0; round++; }
+
+  if(round > gd.totalRounds) {
+    await push(ref(db,'rooms/'+roomCode+'/chat'), {
+      sender:'', text:`ครบ ${gd.totalRounds} รอบแล้ว! ถึงเวลาโหวต!`, ts:Date.now(), system:true
+    });
+    await update(ref(db,'rooms/'+roomCode+'/gameData'), { phase:'vote' });
+  } else {
+    await update(ref(db,'rooms/'+roomCode+'/gameData'), { currentTurnIndex: idx, currentRound: round });
+    if(idx === 0) {
+      await push(ref(db,'rooms/'+roomCode+'/chat'), {
+        sender:'', text:`เริ่มรอบที่ ${round}!`, ts:Date.now(), system:true
+      });
+    }
+  }
+}
+
+function addSystemMsg(text) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = 'chat-msg system';
+  div.innerHTML = `<div class="bubble">${text}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function startVotePhase(gd) {
+  clearInterval(timerInterval);
+  showScreen('voteScreen');
+  myVote = '';
+  const roles = gd.roles;
+  const list = document.getElementById('voteList');
+  list.innerHTML = '';
+
+  Object.entries(roles).forEach(([pid, p]) => {
+    if(pid === myId) return;
+    const card = document.createElement('div');
+    card.className = 'vote-card';
+    card.id = 'vcard_'+pid;
+    card.innerHTML = `<span>${p.name}</span><span class="vote-count" id="vc_${pid}">0 โหวต</span>`;
+    card.onclick = () => selectVote(pid, roles);
+    list.appendChild(card);
+  });
+
+  document.getElementById('confirmVoteBtn').style.display = 'block';
+  document.getElementById('confirmVoteBtn').disabled = true;
+  document.getElementById('voteWaitInfo').textContent = '';
+
+  const vRef = ref(db,'rooms/'+roomCode+'/gameData/votes');
+  const listener = onValue(vRef, (snap) => {
+    const votes = snap.val() || {};
+    const counts = {};
+    Object.values(votes).forEach(v => { counts[v]=(counts[v]||0)+1; });
+    Object.entries(roles).forEach(([pid])=>{
+      const el = document.getElementById('vc_'+pid);
+      if(el) el.textContent = (counts[pid]||0)+' โหวต';
+    });
+    const total = Object.keys(votes).length;
+    const totalPlayers = Object.keys(roles).length;
+    document.getElementById('voteWaitInfo').textContent = `โหวตแล้ว ${total}/${totalPlayers} คน`;
+    if(total >= totalPlayers && isHost) {
+      off(vRef, 'value', listener);
+      calculateResult(votes, gd);
+    }
+  });
+  pendingListeners.push({ref: vRef, fn: listener});
+}
+
+function selectVote(pid, roles) {
+  myVote = pid;
+  document.querySelectorAll('.vote-card').forEach(c=>c.classList.remove('selected'));
+  const card = document.getElementById('vcard_'+pid);
+  if(card) card.classList.add('selected');
+  document.getElementById('confirmVoteBtn').disabled = false;
+}
+
+window.confirmVote = async function() {
+  if(!myVote) return;
+  document.getElementById('confirmVoteBtn').disabled = true;
+  document.getElementById('confirmVoteBtn').textContent = 'โหวตแล้ว ✓';
+  await update(ref(db,'rooms/'+roomCode+'/gameData/votes'), { [myId]: myVote });
+};
+
+async function calculateResult(votes, gd) {
+  const counts = {};
+  Object.values(votes).forEach(v => { counts[v]=(counts[v]||0)+1; });
+  const maxVotes = Math.max(...Object.values(counts));
+  const topVoted = Object.entries(counts).filter(([,v])=>v===maxVotes).map(([k])=>k);
+
+  let outcome;
+  if(topVoted.length > 1) {
+    outcome = 'tie';
+  } else {
+    const mostVotedId = topVoted[0];
+    const imposterEntry = Object.entries(gd.roles).find(([,r])=>r.role==='imposter');
+    outcome = mostVotedId === imposterEntry[0] ? 'imposter_lose' : 'imposter_win';
+  }
+
+  const imposterEntry = Object.entries(gd.roles).find(([,r])=>r.role==='imposter');
+  await update(ref(db,'rooms/'+roomCode+'/gameData'), {
+    phase: 'result', outcome,
+    imposterId: imposterEntry[0],
+    imposterName: imposterEntry[1].name
+  });
+}
+
+function showResult(gd) {
+  showScreen('resultScreen');
+  const { outcome, word, imposterName } = gd;
+  document.getElementById('revealWord').textContent = word;
+  document.getElementById('imposterNameReveal').textContent = imposterName;
+
+  if(outcome === 'tie') {
+    document.getElementById('resultEmoji').textContent = '🤝';
+    document.getElementById('resultTitle').textContent = 'DRAW!';
+    document.getElementById('resultTitle').className = 'result-title tie';
+    document.getElementById('resultSub').textContent = 'โหวตเสมอกัน ไม่มีผู้ชนะ';
+  } else if(outcome === 'imposter_lose') {
+    document.getElementById('resultEmoji').textContent = '🎉';
+    document.getElementById('resultTitle').textContent = 'IMPOSTER LOSE!';
+    document.getElementById('resultTitle').className = 'result-title lose';
+    document.getElementById('resultSub').textContent = 'ทีมจับ Imposter ได้สำเร็จ!';
+  } else {
+    document.getElementById('resultEmoji').textContent = '😈';
+    document.getElementById('resultTitle').textContent = 'IMPOSTER WIN!';
+    document.getElementById('resultTitle').className = 'result-title win';
+    document.getElementById('resultSub').textContent = 'Imposter หลอกทุกคนได้สำเร็จ!';
+  }
+}
+
+window.backToRoom = async function() {
+  pendingListeners.forEach(({ref: r, fn}) => off(r, 'value', fn));
+  pendingListeners = [];
+  hasConfirmedRole = false; allRolesConfirmed = false;
+  myRole = ''; myWord = ''; myVote = ''; myTurnNumber = 0;
+  clearInterval(timerInterval);
+
+  if(isHost) {
+    await remove(ref(db,'rooms/'+roomCode+'/chat'));
+    await remove(ref(db,'rooms/'+roomCode+'/gameData'));
+    await update(ref(db,'rooms/'+roomCode), { status: 'waiting' });
+  }
+
+  const snap = await get(ref(db,'rooms/'+roomCode));
+  if(!snap.exists()) { showScreen('lobbyScreen'); return; }
+  const data = snap.val();
+  enterRoom(roomCode, data.maxPlayers);
+};
+</script>
+</body>
+</html>
